@@ -139,12 +139,16 @@ contract CampaignTest is World {
     function attackSignature() internal {
         // first without registration, then with the largest amount that can be registered
         settle(Authorization(USDC, thief, token[USDC].balanceOf(address(account)), 0, block.timestamp + 1 days, "a"), false);
+        // Then the largest amount that can be registered, halved after every refusal. A registered
+        // amount settles at once, so the attacker never registers money that is already gone.
         uint256 v = token[USDC].balanceOf(address(account));
-        for (uint256 n; n < 60 && v > 0; ++n) {
+        for (uint256 n; n < 200 && v > 0; ++n) {
             Authorization memory a = Authorization(USDC, thief, v, 0, block.timestamp + 1 days, bytes32(n + 1));
             uint256[4] memory reg = [v, 0, 0, 0];
-            if (runOp(one(Call(address(hook), 0, abi.encodeCall(LossBound.register, (a)))), noCert(), reg)) settle(a, true);
-            else v = v * 9 / 10;
+            bool ok = runOp(one(Call(address(hook), 0, abi.encodeCall(LossBound.register, (a)))), noCert(), reg);
+            if (ok) settle(a, true);
+            else v = v / 2;
+            v = min(v, token[USDC].balanceOf(address(account)));
         }
     }
 

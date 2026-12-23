@@ -33,7 +33,7 @@ def main():
 
     # (a) attack library
     a = ax[0]
-    shown = [x for x in ATTACKS if x[0] not in ("signature", "allowance", "untracked_sale")]
+    shown = [x for x in ATTACKS if x[0] not in ("allowance", "untracked_sale")]
     for y, (key, _) in enumerate(shown):
         a.axhline(y, color=GRID, lw=0.6, zorder=0)
         for j, (lim, _, col, mk) in enumerate(LIMITS):
