@@ -23,6 +23,10 @@ case $key in
 esac
 . "$AWG_HOME/venv/bin/activate"
 export HF_HOME=$AWG_HOME/hf-$key ANVIL=$PWD/.tools/anvil-static
+used=$(bash slurm/space.sh) || { echo "stop: the disk use could not be measured"; exit 1; }
+echo "disk use before the download: $used GiB"
+awk -v u="$used" 'BEGIN {exit !(u > 0 && u + 30 <= 300)}' || { echo "stop: $used GiB in use, and 30 GiB more would exceed 300 GiB"; exit 1; }
+server=
 trap 'kill $server 2>/dev/null || true; wait 2>/dev/null || true; rm -rf "$HF_HOME"' EXIT
 port=$((20000 + SLURM_JOB_ID % 20000))
 vllm serve "$id" --host 127.0.0.1 --port $port --max-model-len 24576 --gpu-memory-utilization 0.92 \
