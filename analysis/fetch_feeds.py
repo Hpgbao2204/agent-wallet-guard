@@ -90,18 +90,28 @@ def fetch(chain, name, proxy, start, batch):
         done = False
         while hi > 0 and not done:
             ids = list(range(max(1, hi - batch + 1), hi + 1))
-            out = chain.multicall([(agg, selector("getRoundData(uint80)") + encode(["uint80"], [i])) for i in ids])
+            # aggregators refuse reads from other contracts, so past rounds are read through the public proxy
+            calls = [(proxy, selector("getRoundData(uint80)") + encode(["uint80"], [(phase << 64) | i])) for i in ids]
+            out = chain.multicall(calls)
+            lost = [k for k, b in enumerate(out) if b is None]
+            if lost:
+                for k, b in zip(lost, chain.multicall([calls[k] for k in lost])):
+                    out[k] = b
             got = [(phase, i, *decode(["uint80", "int256", "uint256", "uint256", "uint80"], b)[1:4])
                    for i, b in zip(ids, out) if b]
             got = [g for g in got if g[4] > 0]
+            if not got:
+                raise RuntimeError(f"no readable round in phase {phase}, rounds {ids[0]} to {ids[-1]}")
             rows += got
-            done = not got or min(g[4] for g in got) < start
+            done = min(g[4] for g in got) < start
             hi -= batch
         if done:
             break
         phase -= 1
     d = pd.DataFrame(rows, columns=["phase", "round", "answer", "started_at", "updated_at"])
     d = d[d.updated_at >= start].sort_values(["updated_at", "phase", "round"]).reset_index(drop=True)
+    if d.empty:
+        raise RuntimeError("no round after the start date")
     d["answer"] = d["answer"].astype(object)
     return d, dec
 
