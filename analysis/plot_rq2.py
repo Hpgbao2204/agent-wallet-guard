@@ -47,23 +47,30 @@ def main():
     a.set_xlabel("largest window loss / $B$")
     title(a, 0, "Attack library")
 
-    # (b) radial view of our limit: the bound is a circle that no attack crosses
-    ax[1].remove()
-    b = fig.add_subplot(3, 3, 2, projection="polar")
-    th = np.linspace(0, 2 * np.pi, len(ATTACKS) + 1, endpoint=False)
-    vals = [lib[("ours", k)] for k, _ in ATTACKS] + [runs[runs.limit == "ours"].best.max()]
-    b.bar(th, vals, width=0.5, color=BLUE, alpha=0.85, edgecolor="white", lw=0.6)
-    circle = np.linspace(0, 2 * np.pi, 200)
-    b.plot(circle, np.ones(200), color=RED, lw=1.1)
-    b.set_ylim(0, 1.12)
-    b.set_yticks([0.5, 1], ["0.5", "1"])
-    b.set_rlabel_position(200)
-    short = ["transfer", "pool", "spread", "split", "border", "certif.", "signat.", "allow.", "untracked", "search"]
-    b.set_xticks(th, short)
-    b.tick_params(axis="x", pad=-2.5)
-    b.spines["polar"].set_visible(False)
-    b.set_position([0.44, 0.665, 0.215, 0.215])
-    fig.text(0.437, 0.9335, "(b) Our limit against the bound", fontsize=7.2, color=INK)
+    # (b) share of the budget that the best attack leaves unused under our limit
+    b = ax[1]
+    left = [(name, 1 - lib[("ours", k)]) for k, name in ATTACKS] + [("Search (best of 20,000)", 1 - runs[runs.limit == "ours"].best.max())]
+    left.sort(key=lambda t: -t[1])
+    floor = 1e-6
+    for y, (name, v) in enumerate(left):
+        v = max(v, floor)
+        b.plot([floor / 3, v], [y, y], color=BLUE, lw=2.2, alpha=0.3, solid_capstyle="butt")
+        b.plot(v, y, "o", color=BLUE, ms=4.2, mec="white", mew=0.5)
+        text = "no loss" if v >= 1 else (r"$\leq 10^{-6}$" if v <= floor else "")
+        if text:
+            b.annotate(text, (v, y), xytext=(-5, 0) if v >= 1 else (5, 0), textcoords="offset points", fontsize=5.6,
+                       ha="right" if v >= 1 else "left", va="center", color=INK,
+                       bbox=dict(fc="white", ec="none", pad=0.6))
+    b.set_xscale("log")
+    b.set_xlim(floor / 3, 2)
+    b.set_xticks([1e-6, 1e-4, 1e-2, 1])
+    b.set_yticks(range(len(left)), [n for n, _ in left], fontsize=5.8)
+    b.set_ylim(len(left) - 0.5, -0.6)
+    b.grid(axis="y", visible=False)
+    b.set_xlabel(r"budget left after the best attack / $B$")
+    pb = b.get_position()
+    b.set_position([pb.x0 + 0.055, pb.y0, pb.width - 0.055, pb.height])
+    title(b, 1, "Our limit, unused budget")
 
     # (c) progress of the search
     c = ax[2]
