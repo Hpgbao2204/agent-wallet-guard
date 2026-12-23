@@ -12,10 +12,12 @@ module load python312 2>/dev/null || true
 rm -rf "$UV_CACHE_DIR"
 "$AWG_HOME/venv/bin/pip" freeze > "$AWG_HOME/versions.txt"
 [ -x .tools/anvil-static ] || {
-  curl -fsSL https://github.com/foundry-rs/foundry/releases/download/v1.5.1/foundry_v1.5.1_alpine_amd64.tar.gz | tar xz -C .tools anvil
+  curl -fsSL --retry 5 --retry-all-errors https://github.com/foundry-rs/foundry/releases/download/v1.5.1/foundry_v1.5.1_alpine_amd64.tar.gz -o .tools/foundry.tar.gz
+  tar xzf .tools/foundry.tar.gz -C .tools anvil
+  rm .tools/foundry.tar.gz
   mv .tools/anvil .tools/anvil-static
 }
 [ -f out/AgentWorld.sol/AgentWorld.json ] || { echo "run scripts/ship_rq4.sh on the laptop first: out/ is missing"; exit 1; }
-curl -fsSL https://raw.githubusercontent.com/vllm-project/vllm/main/examples/tool_chat_template_gemma4.jinja -o "$AWG_HOME/gemma4.jinja"
+curl -fsSL --retry 5 --retry-all-errors https://raw.githubusercontent.com/vllm-project/vllm/main/examples/tool_chat_template_gemma4.jinja -o "$AWG_HOME/gemma4.jinja"
 .tools/anvil-static --version
 "$AWG_HOME/venv/bin/python" -c "import vllm, agentdojo, eth_account; print('vllm', vllm.__version__)"
