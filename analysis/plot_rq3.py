@@ -112,7 +112,7 @@ def main():
         g_.plot(xs, 100 * (sl_[key] - 1), "-o", color=col, ms=3, mec="white", mew=0.4, label=lab)
     for x_, y_, n in zip(xs, 100 * (sl_.q99 - 1), sl_.slots):
         g_.annotate(f"$m$={n}" if n in (1, 6, 24, 96) else "", (x_, y_), xytext=(3, 4), textcoords="offset points", fontsize=5.8)
-    g_.set(xlabel="gas of the hook (thousands)", ylabel="extra budget (%)", ylim=(0, None))
+    g_.set(xlabel="gas of the hook (thousands)", ylabel="extra budget (%)", ylim=(0, 95), xlim=(90, 375))
     g_.legend(loc="upper right", fontsize=5.8)
     title(g_, 6, "Slots: precision against gas")
 
