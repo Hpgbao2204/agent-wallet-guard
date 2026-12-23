@@ -1,0 +1,12 @@
+node_modules/
+lib/
+out/
+out-legacy/
+cache/
+data/
+.venv/
+__pycache__/
+*.log
+broadcast/
+vendor/
+.tools/

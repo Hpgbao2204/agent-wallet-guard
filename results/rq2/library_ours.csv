@@ -1,0 +1,10 @@
+limit,attack,ratio
+ours,transfer,0.995012
+ours,hostile_pool,0.982959
+ours,spread_drain,1.000000
+ours,split,0.857142
+ours,period_border,0.995012
+ours,allowance,0.000000
+ours,signature,0.000000
+ours,certificate,0.000000
+ours,untracked_sale,0.000000

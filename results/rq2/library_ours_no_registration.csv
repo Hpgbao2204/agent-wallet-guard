@@ -1,0 +1,10 @@
+limit,attack,ratio
+ours_no_registration,transfer,0.995012
+ours_no_registration,hostile_pool,0.982959
+ours_no_registration,spread_drain,1.000000
+ours_no_registration,split,0.857142
+ours_no_registration,period_border,0.995012
+ours_no_registration,allowance,0.000000
+ours_no_registration,signature,2500.000000
+ours_no_registration,certificate,0.000000
+ours_no_registration,untracked_sale,0.000000

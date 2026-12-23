@@ -1,0 +1,26 @@
+[profile.default]
+src = "contracts/src"
+test = "contracts/test"
+out = "out"
+libs = ["lib"]
+solc = "0.8.28"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 10000
+via_ir = false
+fs_permissions = [{ access = "read-write", path = "./results" }, { access = "read", path = "./out" }, { access = "read", path = "./out-legacy" }]
+memory_limit = 4294967296
+gas_limit = "18446744073709551615"
+remappings = [
+  "forge-std/=lib/forge-std/src/",
+  "@openzeppelin/contracts/=node_modules/@openzeppelin/contracts/",
+  "@account-abstraction/=node_modules/@account-abstraction/contracts/",
+]
+
+[fuzz]
+runs = 2000
+
+[invariant]
+runs = 200
+depth = 60
+fail_on_revert = false

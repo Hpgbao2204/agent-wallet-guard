@@ -1,0 +1,10 @@
+limit,attack,ratio
+fixed_period,transfer,0.995012
+fixed_period,hostile_pool,0.982959
+fixed_period,spread_drain,2.000000
+fixed_period,split,0.857142
+fixed_period,period_border,1.990024
+fixed_period,allowance,0.000000
+fixed_period,signature,0.000000
+fixed_period,certificate,0.000000
+fixed_period,untracked_sale,0.000000
