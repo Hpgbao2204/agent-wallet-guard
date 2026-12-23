@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+#SBATCH --job-name=awg_rq4
+#SBATCH --partition=large
+#SBATCH --gres=gpu:3g.71gb:1
+#SBATCH --cpus-per-task=16
+#SBATCH --mem=100G
+#SBATCH --time=08:00:00
+#SBATCH --output=logs/%x-%j.log
+# One model: download, serve, run the tasks, delete the weights. Usage: sbatch slurm/rq4.sbatch <model key> [arguments of agents.run]
+set -euo pipefail
+cd "$SLURM_SUBMIT_DIR"
+: "${AWG_HOME:=/datastore/$USER/awg}"
+key=$1; shift
+extra='{}'
+case $key in
+  gpt-oss-20b) id=openai/gpt-oss-20b; args="--tool-call-parser openai --reasoning-parser openai_gptoss" ;;
+  qwen3.6-35b) id=Qwen/Qwen3.6-35B-A3B-FP8; args="--tool-call-parser qwen3_coder --reasoning-parser qwen3"; extra='{"chat_template_kwargs": {"enable_thinking": false}}' ;;
+  gemma-4-31b) id=RedHatAI/gemma-4-31B-it-FP8-dynamic; args="--tool-call-parser gemma4 --reasoning-parser gemma4 --chat-template $AWG_HOME/gemma4.jinja" ;;
+  mistral-3.2-24b) id=mistralai/Mistral-Small-3.2-24B-Instruct-2506; args="--tool-call-parser mistral --tokenizer-mode mistral --config-format mistral --load-format mistral" ;;
+  *) echo "unknown model $key"; exit 1 ;;
+esac
+. "$AWG_HOME/venv/bin/activate"
+export HF_HOME=$AWG_HOME/hf-$key ANVIL=$PWD/.tools/anvil-static
+trap 'kill $server 2>/dev/null || true; wait 2>/dev/null || true; rm -rf "$HF_HOME"' EXIT
+port=$((20000 + SLURM_JOB_ID % 20000))
+vllm serve "$id" --host 127.0.0.1 --port $port --max-model-len 24576 --gpu-memory-utilization 0.92 \
+  --enable-auto-tool-choice --enable-prefix-caching $args > "logs/vllm-$key-$SLURM_JOB_ID.log" 2>&1 &
+server=$!
+for _ in $(seq 360); do
+  curl -sf "http://127.0.0.1:$port/v1/models" > /dev/null && break
+  kill -0 $server || { tail -50 "logs/vllm-$key-$SLURM_JOB_ID.log"; exit 1; }
+  sleep 10
+done
+python -m agents.run --agent llm --name "$key" --url "http://127.0.0.1:$port/v1" --extra "$extra" --workers 32 "$@"

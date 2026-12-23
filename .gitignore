@@ -10,3 +10,6 @@ __pycache__/
 broadcast/
 vendor/
 .tools/
+rq4_ship.tar.gz
+logs/
+results/rq4-smoke/
