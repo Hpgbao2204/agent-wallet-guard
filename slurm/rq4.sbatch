@@ -34,3 +34,4 @@ for _ in $(seq 360); do
   sleep 10
 done
 python -m agents.run --agent llm --name "$key" --url "http://127.0.0.1:$port/v1" --extra "$extra" --workers 16 "$@"
+[[ "$*" != *rq4-smoke* ]] || python slurm/check.py "results/rq4-smoke/$key.jsonl"
