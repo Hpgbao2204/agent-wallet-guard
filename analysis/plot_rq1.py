@@ -13,8 +13,8 @@ R = pathlib.Path(__file__).resolve().parents[1] / "results"
 D = R / "rq1"
 PAIR = {"ETH-USD": BLUE, "BTC-USD": ORANGE, "LINK-USD": AQUA}
 CHAIN = {"ethereum": ("-", "o"), "arbitrum": ("--", "s"), "base": (":", "^")}
-BANDS = {"advertised": ("Threshold", RED), "parametric": ("Theorem 5", YELLOW), "conformal": ("Proposition 4", AQUA),
-         "combined": ("Both", BLUE)}
+BANDS = {"advertised": ("Threshold", RED), "parametric": ("Theorem 5", YELLOW), "free": ("Proposition 4", AQUA),
+         "joint": ("Prop. 4, all assets", BLUE)}
 
 
 def split(name):
@@ -48,42 +48,36 @@ def main():
         col, ls, _ = split(n)
         a.plot(s["ccdf_x"] * 100, np.maximum(s[f"ccdf_{n}"], 1e-9), color=col, ls=ls)
     a.set(xscale="log", yscale="log", xlim=(1e-2, 20), ylim=(1e-7, 1.5), xlabel="oracle error (%)", ylabel="share of seconds above")
-    title(a, 0, "Error of nine feeds")
+    title(a, 0, "Error of eight feeds")
 
-    # worst day of the ETH feed on Ethereum
+    # the worst half hour of the ETH feed on Ethereum
     b = ax[1]
     n = "ethereum_ETH-USD"
     ref, rep = s[f"stress_ref_{n}"], s[f"stress_rep_{n}"]
-    h = np.arange(len(ref)) * 20 / 3600
-    eps = bands.loc[n, "band"]
-    b.fill_between(h, rep * np.exp(-eps), rep * np.exp(eps), color=BLUE, alpha=0.2, lw=0)
+    h = (np.arange(len(ref)) - 900) / 60
+    eps = bands.loc[n, "free"]
+    b.fill_between(h, rep * np.exp(-eps), rep * np.exp(eps), color=BLUE, alpha=0.18, lw=0, step="post")
     b.plot(h, ref, color=INK, lw=0.7)
-    b.plot(h, rep, color=BLUE, lw=0.9)
-    b.set(xlim=(0, 24), xlabel=f"hour of {meta[n]['stress_day']}", ylabel="ETH price (dollars)")
-    b.set_xticks([0, 6, 12, 18, 24])
+    b.step(h, rep, color=BLUE, lw=1, where="post")
+    b.set(xlim=(-15, 15), xlabel=f"minutes, {meta[n]['worst'][:16]}", ylabel="ETH price (dollars)")
     b.legend(handles=[Line2D([], [], color=INK, lw=0.9, label="exchange"), Line2D([], [], color=BLUE, label="report, band")],
-             loc="best", handlelength=1)
-    title(b, 1, "Most stressed day")
+             loc="lower right", handlelength=1)
+    title(b, 1, "Largest error")
 
-    # radial calendar of daily maxima
-    ax[2].remove()
-    c = fig.add_subplot(3, 4, 3, projection="polar")
-    z = s[f"daily_{n}"] * 100
-    th = np.linspace(0, 2 * np.pi, len(z), endpoint=False)
-    c.bar(th, z, width=2 * np.pi / len(z), color=[RED if v > eps * 100 else BLUE for v in z], lw=0)
-    c.plot(np.linspace(0, 2 * np.pi, 200), np.full(200, eps * 100), color=INK, lw=0.7, ls="--")
-    c.set_theta_zero_location("N")
-    c.set_theta_direction(-1)
+    # daily maxima over the year, above for Ethereum and below for Arbitrum
+    c = ax[2]
     first = pd.Timestamp(meta[n]["t0"], unit="s")
-    months = [first + pd.DateOffset(months=i) for i in range(0, 12, 2)]
-    c.set_xticks([2 * np.pi * (m - first).days / len(z) for m in months], [m.strftime("%b") for m in months])
-    c.tick_params(axis="x", pad=-3.5)
-    c.set_rlabel_position(100)
-    c.yaxis.set_major_locator(plt.MaxNLocator(3))
-    c.spines["polar"].set_visible(False)
-    pos = c.get_position()
-    c.set_position([pos.x0 + 0.012, pos.y0 - 0.008, pos.width - 0.024, pos.height - 0.024])
-    fig.text(pos.x0 - 0.005, 0.9335, "(c) Daily maximum, ETH (%)", fontsize=7.2, color=INK)
+    for m, sign, col in ((n, 1, BLUE), ("arbitrum_ETH-USD", -1, VIOLET)):
+        lim = bands.loc[m, "free"] * 100
+        days, z = s[f"day_{m}"], s[f"daily_{m}"] * 100
+        c.vlines(days, 0, sign * z, color=[RED if v > lim else col for v in z], lw=0.55)
+        c.plot([0, 365], [sign * lim] * 2, color=INK, lw=0.7, ls="--")
+        c.text(363, sign * (lim + 0.25), "Ethereum" if sign > 0 else "Arbitrum", ha="right", va="bottom" if sign > 0 else "top", fontsize=6)
+    months = [first + pd.DateOffset(months=i) for i in range(0, 12, 3)]
+    c.set_xticks([(m - first).days for m in months], [m.strftime("%b") for m in months])
+    c.set(xlim=(0, 365), ylim=(-6.2, 6.2), ylabel="largest error of the day (%)")
+    c.set_yticks([-4, -2, 0, 2, 4], ["4", "2", "0", "2", "4"])
+    title(c, 2, "Daily maximum, ETH")
 
     d = ax[3]
     for n_ in names:
@@ -111,14 +105,15 @@ def main():
         v = bands[key].to_numpy() * 100
         f.barh(y, v, left=left, color=col, height=0.55, edgecolor="white", lw=0.6, label=lab)
         left += v
-    f.plot(bands["conformal"] * 100, y, "D", color=INK, ms=3, label="Prop. 4")
+    f.plot(bands["free"] * 100, y, "D", color=INK, ms=3, label="Prop. 4")
     pf = f.get_position()
     f.set_position([pf.x0 + 0.012, pf.y0, pf.width - 0.012, pf.height])
     f.set_yticks(y, [pretty(m) for m in names])
     f.invert_yaxis()
     f.grid(axis="y", visible=False)
-    f.set_xlabel("band (%)")
-    f.legend(loc="lower right", handlelength=0.9, borderaxespad=0, fontsize=5.8)
+    f.set(xlabel="band (%)", xlim=(0, 64))
+    f.set_xticks([0, 20, 40])
+    f.legend(loc="lower right", handlelength=0.9, borderaxespad=0, fontsize=5.8, frameon=True, framealpha=0.9, edgecolor="none")
     title(f, 5, "Parts of the band")
 
     g = ax[6]
@@ -151,8 +146,8 @@ def main():
         z_ = np.sort(exc.excess.to_numpy())
         pr = 1 - np.searchsorted(z_, np.log1p(loss / ratio), side="right") / len(z_)
         p.plot(loss, np.maximum(pr, 1e-6), color=col, label=f"$H={ratio}B$")
-    p.set_ylim(3e-4, 1)
-    p.set(xscale="log", yscale="log", xlabel="loss above the budget / $B$", ylabel="share of days, all feeds")
+    p.set_ylim(3e-4, 0.1)
+    p.set(xscale="log", yscale="log", xlabel="loss above the budget / $B$", ylabel="share of held-out days")
     p.legend(loc="best", fontsize=5.8)
     title(p, 8, "Tail bound of Corollary 3")
 
@@ -169,7 +164,7 @@ def main():
         cur = np.exp(-s[key])
         r.plot(np.arange(len(cur)) * 300 * 12 / 86400, np.maximum(cur, 1e-30), color=col, ls=CHAIN[chain][0], lw=1)
         lab_y.append(cur[-1])
-    r.set(yscale="log", ylim=(1e-3, 1.4), xlabel="days", ylabel="value left")
+    r.set(yscale="log", ylim=(1e-3, 1.4), xlim=(0, 130), xlabel="days", ylabel="value left")
     title(r, 9, "Spot meter, drain unseen")
 
     t = ax[10]
@@ -190,14 +185,14 @@ def main():
         w.plot(lo, i, "o", color=col, ms=3.6, mec="white", mew=0.4)
         w.plot(hi, i, "o", mfc="white", mec=col, ms=3.6, mew=0.9)
     w.set_yticks(range(len(q_)), [f"{v.split('_')[1]} {v[:3].capitalize()}." for v in q_.pair])
-    w.invert_yaxis()
+    w.set_ylim(len(q_) + 2.3, -0.7)
     pw = w.get_position()
     w.set_position([pw.x0 + 0.045, pw.y0, pw.width - 0.045, pw.height])
     w.grid(axis="y", visible=False)
     w.set(xlabel="loss per day (%)", xlim=(0, None))
     w.legend(handles=[Line2D([], [], color=MUTED, marker="o", ls="", ms=3.6, label="fixed rule"),
-                      Line2D([], [], mec=MUTED, mfc="white", marker="o", ls="", ms=3.6, label="hindsight")], loc="best", fontsize=5.8)
-    title(w, 11, "Simple and best attacker")
+                      Line2D([], [], mec=MUTED, mfc="white", marker="o", ls="", ms=3.6, label="hindsight")], loc="lower right", fontsize=5.6, frameon=True, framealpha=0.9, edgecolor="none", borderaxespad=0)
+    title(w, 11, "Two attackers")
 
     handles = [Line2D([], [], color=col, label=p_.split("-")[0]) for p_, col in PAIR.items()]
     handles.append(Line2D([], [], color=VIOLET, label="ETH/BTC"))

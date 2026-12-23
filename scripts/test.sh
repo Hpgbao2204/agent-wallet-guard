@@ -3,3 +3,4 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 .tools/forge test --use .tools/solc-0.8.28 --no-match-contract 'CampaignTest|GasTest'
+.venv/bin/python analysis/check_meter.py

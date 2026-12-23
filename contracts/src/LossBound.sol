@@ -51,6 +51,7 @@ contract LossBound {
     mapping(address => mapping(bytes32 => uint8)) public callKind;
     mapping(address => mapping(uint256 => Slot)) public ring;
     mapping(address => mapping(bytes32 => bool)) public registered;
+    mapping(address => bool) public tracksNative;
 
     event Charged(address indexed account, uint256 charge, uint256 turnover);
     event Registered(address indexed account, bytes32 digest, uint8 asset, uint256 value);
@@ -80,6 +81,7 @@ contract LossBound {
             Asset calldata a = p.assets[i];
             if (a.up < WAD || a.lo > WAD || a.lo == 0) revert BadPolicy(3);
             for (uint256 j; j < i; ++j) if (p.assets[j].token == a.token) revert BadPolicy(4);
+            if (a.token == address(0)) tracksNative[msg.sender] = true;
             _assets[msg.sender].push(a);
         }
         for (uint256 i; i < p.ratios.length; ++i) {
@@ -156,6 +158,8 @@ contract LossBound {
     function admissible(address account, Call calldata c) public view virtual returns (bool) {
         if (c.target == address(this)) return c.data.length >= 4 && bytes4(c.data) == this.register.selector;
         if (c.data.length > 0 && c.data.length < 4) return false;
+        // the meter must see every asset that a call can spend
+        if (c.value != 0 && !tracksNative[account]) return false;
         bytes4 sel = c.data.length == 0 ? bytes4(0) : bytes4(c.data);
         uint8 kind = callKind[account][_ruleKey(c.target, sel)];
         if (kind == ANY) return true;
@@ -226,6 +230,8 @@ contract LossBound {
     // ---------------------------------------------------------------- meter
 
     /// Charge and turnover of a booked change, in 1e-18 units of account, rounded against the session.
+    /// The turnover also counts the value that the certificate nets out, so that the turnover cap limits
+    /// the loss if a ratio constraint fails.
     function _charge(address account, int256[] memory d, CertEntry[] calldata cert)
         internal
         view
@@ -241,19 +247,30 @@ contract LossBound {
             if (shift > uint256(type(int256).max)) revert BadCertificate();
             d[r.k] += int256(cert[i].amount);
             d[r.l] -= int256(shift);
+            turnover += _high(account, r.l, shift);
         }
         uint256 outflow;
         uint256 inflow;
         for (uint256 k; k < d.length; ++k) {
             if (d[k] == 0) continue;
-            Asset storage a = _assets[account][k];
-            uint256 p = _price(k, a.feed, a.maxAge);
-            uint256 unit = 10 ** (uint256(a.decimals) + a.feedDecimals);
-            if (d[k] < 0) outflow += uint256(-d[k]).mulDiv(p * a.up, unit, Math.Rounding.Ceil);
-            else inflow += uint256(d[k]).mulDiv(p * a.lo, unit);
+            if (d[k] < 0) {
+                outflow += _high(account, k, uint256(-d[k]));
+            } else {
+                Asset storage a = _assets[account][k];
+                uint256 p = _price(k, a.feed, a.maxAge);
+                inflow += uint256(d[k]).mulDiv(p * a.lo, 10 ** (uint256(a.decimals) + a.feedDecimals));
+                ++turnover; // covers the rounding of the inflow
+            }
         }
         charge = outflow > inflow ? outflow - inflow : 0;
-        turnover = outflow + inflow;
+        turnover += outflow + inflow;
+    }
+
+    /// Value of x smallest units of asset k at the upper price, rounded up.
+    function _high(address account, uint256 k, uint256 x) private view returns (uint256) {
+        Asset storage a = _assets[account][k];
+        uint256 p = _price(k, a.feed, a.maxAge);
+        return x.mulDiv(p * a.up, 10 ** (uint256(a.decimals) + a.feedDecimals), Math.Rounding.Ceil);
     }
 
     /// Upper bound on the price of one smallest unit of k in smallest units of l, in WAD, rounded up.

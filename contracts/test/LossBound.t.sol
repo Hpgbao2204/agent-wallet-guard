@@ -112,6 +112,24 @@ contract LossBoundTest is World {
         assertApproxEqRel(ch, want, 1e12);
     }
 
+    function test_nativeValueNeedsNativeInPolicy() public view {
+        Call memory c = swapCall(WETH, 1, USDC, 1);
+        assertTrue(hook.admissible(address(account), c));
+        c.value = 1; // the policy does not track the native currency
+        assertFalse(hook.admissible(address(account), c));
+    }
+
+    /// The turnover counts what a certificate nets out, so the cap also limits correlated pairs.
+    function test_turnoverCountsNettedVolume() public {
+        int256[] memory d = new int256[](4);
+        d[WSTETH] = -2 ether;
+        d[WETH] = 2.4 ether;
+        CertEntry[] memory y = new CertEntry[](1);
+        y[0] = CertEntry(0, 2 ether);
+        (, uint256 v) = MeterHarness(address(hook)).charge(address(account), d, y);
+        assertGe(v, 6000e18);
+    }
+
     // ------------------------------------------------------------ properties
 
     /// Soundness of the meter: for every certificate and every price in the band, charge >= loss.
@@ -171,5 +189,67 @@ contract LossBoundTest is World {
                 ++n;
             }
         }
+    }
+
+    /// Theorem 7 with certificates: all bands fail by zeta, and loss <= charge + (e^{2 zeta} - 1) turnover.
+    function testFuzz_lossBeyondTheBand(int256[4] memory d, uint256[2] memory y, uint256 z, uint256 corner) public {
+        int256 zeta = int256(bound(z, 0, 0.2e18));
+        int256[] memory dd = new int256[](4);
+        for (uint256 k; k < 4; ++k) dd[k] = bound(d[k], -int256(1e7 * wholeUnit[k]), int256(1e7 * wholeUnit[k]));
+        uint256[4] memory p;
+        for (uint256 k; k < 4; ++k) {
+            int256 e = int256(band[k]) + zeta;
+            p[k] = startPrice[k] * 1e10 * ExpWad.exp((corner >> k) & 1 == 1 ? e : -e) / WAD;
+        }
+        // the ratio constraints may fail by zeta as well
+        uint256 cap = p[USDT] * ExpWad.exp(0.001e18 + zeta) / WAD;
+        if (p[USDC] > cap) p[USDC] = cap;
+        cap = p[WETH] * 12 / 10 * ExpWad.exp(0.001e18 + zeta) / WAD;
+        if (p[WSTETH] > cap) p[WSTETH] = cap;
+        CertEntry[] memory cert = new CertEntry[](2);
+        cert[0] = CertEntry(0, bound(y[0], 0, 1e26));
+        cert[1] = CertEntry(1, bound(y[1], 0, 1e14));
+        int256 loss;
+        for (uint256 k; k < 4; ++k) loss -= dd[k] * int256(p[k]) / int256(wholeUnit[k]);
+        (uint256 c, uint256 v) = MeterHarness(address(hook)).charge(address(account), dd, cert);
+        uint256 rhs = c + v * (ExpWad.exp(2 * zeta) + 10 - WAD) / WAD + 1e12;
+        assertGe(int256(rhs), loss);
+    }
+
+    /// Writes random inputs of the meter and its results for analysis/check_meter.py.
+    function test_writeMeterCases() public {
+        string memory path = "results/rq2/meter_cases.csv";
+        vm.writeFile(path, "d0,d1,d2,d3,y0,y1,p0,p1,p2,p3,rho,charge,turnover\n");
+        uint256 g = uint256(keccak256("meter"));
+        for (uint256 i; i < 3000; ++i) {
+            for (uint256 k; k < 4; ++k) {
+                g = uint256(keccak256(abi.encode(g)));
+                feed[k].set(startPrice[k] * (5000 + g % 10001) / 10000);
+            }
+            ratioFeed.set(uint256(feed[WSTETH].answer()) * 1e8 / uint256(feed[WETH].answer()));
+            vm.writeLine(path, meterCase(g));
+        }
+    }
+
+    function meterCase(uint256 g) internal view returns (string memory line) {
+        int256[] memory d = new int256[](4);
+        for (uint256 k; k < 4; ++k) {
+            g = uint256(keccak256(abi.encode(g)));
+            uint256 x = (g % (1e7 * wholeUnit[k])) >> ((g >> 128) % 60);
+            d[k] = (g >> 255) == 1 ? int256(x) : -int256(x);
+            line = string.concat(line, vm.toString(d[k]), ",");
+        }
+        CertEntry[] memory cert = new CertEntry[](2);
+        cert[0] = CertEntry(0, (g >> 8) % 4 == 0 ? 0 : (g >> 16) % 1e25 >> ((g >> 200) % 60));
+        cert[1] = CertEntry(1, (g >> 10) % 4 == 0 ? 0 : (g >> 32) % 1e13 >> ((g >> 210) % 40));
+        line = string.concat(line, vm.toString(cert[0].amount), ",", vm.toString(cert[1].amount), ",");
+        line = string.concat(line, meterReports());
+        (uint256 c, uint256 v) = MeterHarness(address(hook)).charge(address(account), d, cert);
+        return string.concat(line, vm.toString(c), ",", vm.toString(v));
+    }
+
+    function meterReports() internal view returns (string memory s) {
+        for (uint256 k; k < 4; ++k) s = string.concat(s, vm.toString(uint256(feed[k].answer())), ",");
+        s = string.concat(s, vm.toString(uint256(ratioFeed.answer())), ",");
     }
 }

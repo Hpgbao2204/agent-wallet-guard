@@ -1,0 +1,5 @@
+cases 3000
+with a positive charge 1786
+with a certificate 2800
+charges outside the interval 0
+largest error as a share of the allowed error 0.999
