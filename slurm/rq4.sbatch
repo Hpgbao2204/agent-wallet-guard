@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 #SBATCH --job-name=awg_rq4
+#SBATCH --account=uit
 #SBATCH --partition=normal
 #SBATCH --gres=gpu:2g.35gb:1
 #SBATCH --cpus-per-task=8
