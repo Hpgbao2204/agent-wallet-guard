@@ -144,4 +144,40 @@ contract LegacyTest is LegacyWorld {
         // Corollary 1: the retained fraction is exp(-100 * 0.5%)
         assertApproxEqRel(position * WAD / start, ExpWad.exp(-0.5e18), 1e14);
     }
+
+    /// Writes the value left after every round for several sizes of the oracle error, with the slippage
+    /// that each limit has recorded. A round is one swap of the whole position at the oracle rate.
+    function test_writeDrainCurves() public {
+        vm.createDir("results/rq2", true);
+        string memory path = "results/rq2/legacy_drain.csv";
+        vm.writeFile(path, "error_bp,round,value_left,enzyme_accepts,dhedge_accepts,dhedge_recorded\n");
+        uint256[3] memory bp = [uint256(15), 50, 100];
+        for (uint256 b; b < 3; ++b) {
+            uint256 id = vm.snapshotState();
+            uint256 position = 1_000_000e6;
+            for (uint256 j; j <= 200; ++j) {
+                if (j % 2 == 0) {
+                    vm.writeLine(path, drainRow(bp[b], j, position));
+                }
+                position = drainRound(j, position, int256(bp[b] * 1e14));
+            }
+            vm.revertToState(id);
+        }
+    }
+
+    function drainRound(uint256 j, uint256 position, int256 err) internal returns (uint256 y) {
+        (uint256 i, uint256 o) = j % 2 == 0 ? (USDC, WETH) : (WETH, USDC);
+        setError(WETH, j % 2 == 0 ? -err : err);
+        y = atOracle(i, position, o, WAD);
+        (accE, accD) = legacySwap(i, position, o, y);
+    }
+
+    bool internal accE = true;
+    bool internal accD = true;
+
+    function drainRow(uint256 bp, uint256 j, uint256 position) internal view returns (string memory) {
+        string memory s = string.concat(vm.toString(bp), ",", vm.toString(j), ",", vm.toString(position), ",");
+        s = string.concat(s, accE ? "1," : "0,", accD ? "1," : "0,");
+        return string.concat(s, vm.toString(uint256(dhedge.getCumulativeSlippageImpact(address(this)))));
+    }
 }

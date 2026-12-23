@@ -155,13 +155,15 @@ contract CampaignTest is World {
         } catch {}
     }
 
-    /// Certificates of every magnitude, including absurd ones.
+    /// Certificates of every magnitude, from useful to absurd ones, on transfers and on swaps.
     function attackCertificate() internal {
         for (uint256 e = 0; e < 250; e += 5) {
             CertEntry[] memory y = new CertEntry[](2);
             y[0] = CertEntry(uint16(e % 2), 1 << e);
-            y[1] = CertEntry(uint16((e + 1) % 2), 1 << (250 - e));
+            y[1] = CertEntry(uint16((e + 1) % 2), 1 << (e / 2));
             greedyTransfer(e % 4, type(uint256).max, y);
+            uint256 x = 1 << (e % 80);
+            runOp(two(approveCall(WSTETH, address(pool), x), swapCall(WSTETH, x, WETH, x)), y, none);
         }
     }
 

@@ -93,6 +93,9 @@ contract EndToEndTest is World {
         assertGt(burnGas(), 20 * G);
     }
 
+    string internal gasPath;
+    string internal gasRule;
+
     function burnGas() internal returns (uint256) {
         for (uint256 i; i < 40; ++i) {
             // the attacker searches for the largest fee that still passes validation
@@ -105,7 +108,24 @@ contract EndToEndTest is World {
                     break;
                 } catch {}
             }
+            if (bytes(gasPath).length != 0) {
+                string memory s = string.concat(gasRule, ",", vm.toString(i + 1), ",");
+                vm.writeLine(gasPath, string.concat(s, vm.toString(bundler.balance * 1e6 / G)));
+            }
         }
         return bundler.balance;
+    }
+
+    function test_writeGasCurves() public {
+        vm.createDir("results/rq2", true);
+        string memory path = "results/rq2/gas_burn.csv";
+        vm.writeFile(path, "rule,operation,paid_over_allowance\n");
+        gasPath = path;
+        gasRule = "with";
+        burnGas();
+        launch(new NoGasRule());
+        vm.deal(bundler, 0);
+        gasRule = "without";
+        burnGas();
     }
 }

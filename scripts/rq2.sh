@@ -10,5 +10,8 @@ one() { LIMIT=$1 SEED=$2 $FORGE --match-test "$3" 2>&1 | grep -E '^\[(PASS|FAIL)
 export -f one; export FORGE
 { for l in 0 1 2 3 4 5 6 7 8; do echo "$l 0 test_attackLibrary"; done
   echo "5 0 test_beyondBand"
+  echo "5 0 test_writeDrainCurves"
+  echo "5 0 test_writeGasCurves"
   for s in $(seq "$SEEDS"); do for l in 0 1 2 3 4 5; do echo "$l $s test_search"; done; done
 } | xargs -P "$JOBS" -L 1 bash -c 'one "$@"' _
+.venv/bin/python analysis/plot_rq2.py
