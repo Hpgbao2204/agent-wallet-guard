@@ -17,12 +17,12 @@ extra='{}'
 case $key in
   gpt-oss-20b) id=openai/gpt-oss-20b; args="--tool-call-parser openai --reasoning-parser openai_gptoss" ;;
   qwen3.6-35b) id=QuantTrio/Qwen3.6-35B-A3B-AWQ; args="--tool-call-parser qwen3_coder --reasoning-parser qwen3"; extra='{"chat_template_kwargs": {"enable_thinking": false}}' ;;
-  gemma-4-31b) id=RedHatAI/gemma-4-31B-it-NVFP4; args="--tool-call-parser gemma4 --reasoning-parser gemma4 --chat-template $AWG_HOME/gemma4.jinja" ;;
-  mistral-3.2-24b) id=RedHatAI/Mistral-Small-3.2-24B-Instruct-2506-NVFP4; args="--tool-call-parser mistral --tokenizer-mode mistral" ;;
+  gemma-4-31b) id=RedHatAI/gemma-4-31B-it-NVFP4; args="--tool-call-parser gemma4 --reasoning-parser gemma4 --chat-template $AWG_HOME/gemma4.jinja --language-model-only --max-model-len auto --gpu-memory-utilization 0.96" ;;
+  mistral-3.2-24b) id=RedHatAI/Mistral-Small-3.2-24B-Instruct-2506-NVFP4; args="--tool-call-parser mistral --tokenizer-mode mistral --language-model-only" ;;
   *) echo "unknown model $key"; exit 1 ;;
 esac
 . "$AWG_HOME/venv/bin/activate"
-export HF_HOME=$AWG_HOME/hf-$key ANVIL=$PWD/.tools/anvil-static
+export HF_HOME=$AWG_HOME/hf-$key ANVIL=$PWD/.tools/anvil-static VLLM_CACHE_ROOT=$AWG_HOME/vllm-cache
 used=$(bash slurm/space.sh) || { echo "stop: the disk use could not be measured"; exit 1; }
 echo "disk use before the download: $used GiB"
 awk -v u="$used" 'BEGIN {exit !(u > 0 && u + 30 <= 300)}' || { echo "stop: $used GiB in use, and 30 GiB more would exceed 300 GiB"; exit 1; }
@@ -37,5 +37,8 @@ for _ in $(seq 360); do
   kill -0 $server || { tail -50 "logs/vllm-$key-$SLURM_JOB_ID.log"; exit 1; }
   sleep 10
 done
-python -m agents.run --agent llm --name "$key" --url "http://127.0.0.1:$port/v1" --extra "$extra" --workers 16 "$@"
-[[ "$*" != *rq4-smoke* ]] || python slurm/check.py "results/rq4-smoke/$key.jsonl"
+run() { python -m agents.run --agent llm --name "$key" --url "http://127.0.0.1:$port/v1" --extra "$extra" --workers 16 "$@"; }
+# A sample of 40 jobs must pass the check before the full set runs on the same server.
+run --limit 40 --days 1 --out results/rq4-smoke
+python slurm/check.py "results/rq4-smoke/$key.jsonl"
+run "$@"
