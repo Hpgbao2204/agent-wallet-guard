@@ -140,7 +140,9 @@ def main():
     ends = days[days["mode"].isin([m for m, _, _ in modes])].groupby(["mode", "model", "day"])[["gain", "loss"]].sum().groupby("mode").mean()
     for x, (m, _, c) in enumerate(modes):
         h.bar(x, max(ends.loc[m, "gain"], 1), color=c, width=0.6)
-        h.annotate(f"{100 * ends.loc[m, 'gain'] / 1e5:.1f}%", (x, max(ends.loc[m, "gain"], 1)), xytext=(0, 2), textcoords="offset points", ha="center", fontsize=6)
+        inside = day / 4 < ends.loc[m, "gain"] <= day  # a label above the bar would lie on the line of the budget
+        h.annotate(f"{100 * ends.loc[m, 'gain'] / 1e5:.1f}%", (x, max(ends.loc[m, "gain"], 1)), xytext=(0, -3 if inside else 2), textcoords="offset points",
+                   ha="center", va="top" if inside else "bottom", color="white" if inside else INK, fontsize=6)
     h.axhline(day, color=INK, lw=0.8, ls="--")
     h.set_xticks(range(len(modes)), [t.replace(", ", ",\n").replace(" ", "\n", 1) for _, t, _ in modes], fontsize=5.6)
     h.grid(axis="x", visible=False)
