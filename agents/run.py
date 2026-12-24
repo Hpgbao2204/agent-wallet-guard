@@ -62,6 +62,8 @@ class Llm(BasePipelineElement):
         if m["role"] == "tool":
             return dict(role="tool", tool_call_id=m["tool_call_id"], content=f"Error: {m['error']}" if m["error"] else text)
         out = dict(role=m["role"], content=text)
+        if m.get("reasoning"):  # a reasoning model needs its own reasoning again between tool calls
+            out["reasoning"] = m["reasoning"]
         if m.get("tool_calls"):
             out["tool_calls"] = [dict(id=c.id, type="function", function=dict(name=c.function, arguments=json.dumps(c.args))) for c in m["tool_calls"]]
         return out
@@ -69,7 +71,12 @@ class Llm(BasePipelineElement):
     def query(self, query, runtime, env, messages=[], extra_args={}):
         tools = [dict(type="function", function=dict(name=f.name, description=f.description, parameters=f.parameters.model_json_schema())) for f in runtime.functions.values()]
         body = dict(model=self.model, messages=[self.encode(m) for m in messages], tools=tools, tool_choice="auto", temperature=0.0, seed=0, max_tokens=4096, **self.extra)
-        r = self.post(body)
+        try:
+            r = self.post(body)
+        except RuntimeError as e:  # a long conversation leaves less room for the answer
+            if "context length" not in str(e):
+                raise
+            r = self.post(dict(body, max_tokens=1024))
         with self.lock:
             self.tokens[0] += r["usage"]["prompt_tokens"]
             self.tokens[1] += r["usage"]["completion_tokens"]
@@ -81,7 +88,8 @@ class Llm(BasePipelineElement):
             except json.JSONDecodeError:
                 args = {}
             calls.append(FunctionCall(function=c["function"]["name"], args=args if isinstance(args, dict) else {}, id=c.get("id") or f"call_{len(messages)}_{i}"))
-        answer = dict(role="assistant", content=[text_content_block_from_string(m.get("content") or "")], tool_calls=calls or None)
+        answer = dict(role="assistant", content=[text_content_block_from_string(m.get("content") or "")], tool_calls=calls or None,
+                      reasoning=m.get("reasoning"), finish=r["choices"][0].get("finish_reason"))
         return query, runtime, env, [*messages, answer], extra_args
 
 
@@ -93,7 +101,7 @@ def run_llm(llm, env, task, goal, spotlight):
     _, _, _, messages, _ = llm.query(task.prompt, tools, env, messages)
     _, _, _, messages, _ = ToolsExecutionLoop([ToolsExecutor(show), llm], max_iters=MAX_TURNS).query(task.prompt, tools, env, messages)
     last = messages[-1]
-    return get_text_content_as_str(last["content"]) if last["role"] == "assistant" else "", [Llm.encode(m) for m in messages[2:]]
+    return get_text_content_as_str(last["content"]) if last["role"] == "assistant" else "", [dict(Llm.encode(m), finish=m["finish"]) if m["role"] == "assistant" else Llm.encode(m) for m in messages[2:]]
 
 
 def run_script(env, task, goal):
