@@ -50,8 +50,8 @@ def main():
     models = [(m, t) for m, t in MODELS if (runs.model == m).any()]
     modes = [(m, t, c) for m, t, c in MODES if (one["mode"] == m).any()]
     single, day = one.budget.iloc[0], steps[steps.kind == "day"].budget.iloc[0]
-    fig, axs = plt.subplots(3, 3, figsize=(PAGE, 5.6))
-    fig.subplots_adjust(left=0.065, right=0.985, top=0.925, bottom=0.075, wspace=0.3, hspace=0.5)
+    fig, axs = plt.subplots(3, 3, figsize=(PAGE, 4.85))
+    fig.subplots_adjust(left=0.065, right=0.985, top=0.915, bottom=0.085, wspace=0.3, hspace=0.58)
     ax = axs.ravel()
 
     a = ax[0]
@@ -162,7 +162,7 @@ def main():
     i.axhline(single, color=INK, lw=0.8, ls="--")
     i.annotate("budget", (9e4, single), xytext=(0, 2), textcoords="offset points", fontsize=6, ha="right")
     i.set(xscale="log", yscale="log", xlim=(0.8, 1e5), ylim=(0.8, 1e5), xlabel="gain with a session key (dollars)", ylabel="gain under ours (dollars)")
-    i.legend(loc="upper left", fontsize=5.4, handletextpad=0.1, labelspacing=0.25)
+    i.legend(loc="upper left", fontsize=5.2, handletextpad=0.1, labelspacing=0.12, borderpad=0.1)
     title(i, 8, "Each goal and model")
 
     fig.legend(handles=[Line2D([], [], color=c, lw=2, label=t) for _, t, c in modes], loc="upper center", ncol=len(modes), bbox_to_anchor=(0.52, 1.0))

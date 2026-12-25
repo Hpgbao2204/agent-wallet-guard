@@ -27,8 +27,8 @@ def main():
     lib = pd.concat([pd.read_csv(f) for f in D.glob("library_*.csv")]).set_index(["limit", "attack"]).ratio
     runs = pd.concat([pd.read_csv(f) for f in D.glob("search_*.csv")])
     runs[["ratio", "best"]] /= 1e6
-    fig, axs = plt.subplots(3, 3, figsize=(PAGE, 5.6))
-    fig.subplots_adjust(left=0.115, right=0.985, top=0.92, bottom=0.062, wspace=0.36, hspace=0.47)
+    fig, axs = plt.subplots(3, 3, figsize=(PAGE, 4.85))
+    fig.subplots_adjust(left=0.115, right=0.985, top=0.91, bottom=0.07, wspace=0.36, hspace=0.55)
     ax = axs.ravel()
 
     # (a) attack library

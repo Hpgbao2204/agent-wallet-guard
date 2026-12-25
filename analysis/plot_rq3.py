@@ -22,8 +22,8 @@ def main():
     ref = pd.read_csv(D / "refusals.csv")
     gas = pd.read_csv(D / "gas.csv")
     info = json.loads((D / "info.json").read_text())
-    fig, axs = plt.subplots(3, 3, figsize=(PAGE, 5.6))
-    fig.subplots_adjust(left=0.065, right=0.985, top=0.925, bottom=0.065, wspace=0.3, hspace=0.47)
+    fig, axs = plt.subplots(3, 3, figsize=(PAGE, 5.15))
+    fig.subplots_adjust(left=0.065, right=0.985, top=0.925, bottom=0.065, wspace=0.3, hspace=0.52)
     ax = axs.ravel()
 
     a = ax[0]
@@ -63,8 +63,9 @@ def main():
         d.plot([q10, q90], [y, y], color=BLUE, lw=1)
         d.plot([q25, q75], [y, y], color=BLUE, lw=4.5, alpha=0.45, solid_capstyle="butt")
         d.plot(q50, y, "o", color=BLUE, ms=4, mec="white", mew=0.5)
-        d.annotate(f"{q50:.0f}×", (q50, y), xytext=(0, 5), textcoords="offset points", fontsize=5.8, ha="center")
+        d.annotate(f"{q50:.0f}×", (q90, y), xytext=(4, 0), textcoords="offset points", fontsize=5.8, va="center")
     d.set_xscale("log")
+    d.set_xlim(None, 230)
     d.set_yticks(range(len(have)), have)
     d.set_ylim(len(have) - 0.5, -0.8)
     d.grid(axis="y", visible=False)

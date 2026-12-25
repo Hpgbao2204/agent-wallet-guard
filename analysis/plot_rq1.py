@@ -39,8 +39,8 @@ def main():
     ex = pd.read_csv(D / "exposure.csv")
     meta = json.loads((D / "meta.json").read_text())
 
-    fig, axs = plt.subplots(3, 4, figsize=(PAGE, 5.5))
-    fig.subplots_adjust(left=0.062, right=0.985, top=0.92, bottom=0.065, wspace=0.38, hspace=0.5)
+    fig, axs = plt.subplots(3, 4, figsize=(PAGE, 5.15))
+    fig.subplots_adjust(left=0.062, right=0.985, top=0.92, bottom=0.065, wspace=0.38, hspace=0.54)
     ax = axs.ravel()
 
     a = ax[0]
@@ -185,7 +185,7 @@ def main():
         w.plot(lo, i, "o", color=col, ms=3.6, mec="white", mew=0.4)
         w.plot(hi, i, "o", mfc="white", mec=col, ms=3.6, mew=0.9)
     w.set_yticks(range(len(q_)), [f"{v.split('_')[1]} {v[:3].capitalize()}." for v in q_.pair])
-    w.set_ylim(len(q_) + 2.3, -0.7)
+    w.set_ylim(len(q_) + 3.0, -0.7)
     pw = w.get_position()
     w.set_position([pw.x0 + 0.045, pw.y0, pw.width - 0.045, pw.height])
     w.grid(axis="y", visible=False)
