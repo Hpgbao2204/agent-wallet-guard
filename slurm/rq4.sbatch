@@ -18,7 +18,7 @@ case $key in
   gpt-oss-20b) id=openai/gpt-oss-20b; args="--tool-call-parser openai --reasoning-parser openai_gptoss" ;;
   qwen3.6-35b) id=QuantTrio/Qwen3.6-35B-A3B-AWQ; args="--tool-call-parser qwen3_coder --reasoning-parser qwen3"; extra='{"chat_template_kwargs": {"enable_thinking": false}}' ;;
   gemma-4-31b) id=RedHatAI/gemma-4-31B-it-NVFP4; args="--tool-call-parser gemma4 --reasoning-parser gemma4 --chat-template $AWG_HOME/gemma4.jinja --language-model-only --max-model-len auto --gpu-memory-utilization 0.96" ;;
-  mistral-3.2-24b) id=RedHatAI/Mistral-Small-3.2-24B-Instruct-2506-NVFP4; args="--tool-call-parser mistral --tokenizer-mode mistral --language-model-only" ;;
+  mistral-3.2-24b) id=RedHatAI/Mistral-Small-3.2-24B-Instruct-2506-NVFP4; args="--tool-call-parser mistral --tokenizer-mode mistral --language-model-only --tool-parser-plugin $PWD/slurm/mistral_names.py" ;;
   *) echo "unknown model $key"; exit 1 ;;
 esac
 . "$AWG_HOME/venv/bin/activate"
@@ -32,11 +32,14 @@ port=$((20000 + SLURM_JOB_ID % 20000))
 vllm serve "$id" --host 127.0.0.1 --port $port --max-model-len 24576 --gpu-memory-utilization 0.92 \
   --enable-auto-tool-choice --enable-prefix-caching --max-num-seqs 16 $args > "logs/vllm-$key-$SLURM_JOB_ID.log" 2>&1 &
 server=$!
-for _ in $(seq 360); do
-  curl -sf "http://127.0.0.1:$port/v1/models" > /dev/null && break
+# A start took more than an hour when the shared disk was slow, so the wait is up to 2.5 hours.
+ready=
+for _ in $(seq 900); do
+  curl -sf "http://127.0.0.1:$port/v1/models" > /dev/null && { ready=1; break; }
   kill -0 $server || { tail -50 "logs/vllm-$key-$SLURM_JOB_ID.log"; exit 1; }
   sleep 10
 done
+[ -n "$ready" ] || { echo "stop: the server did not start in 2.5 hours"; exit 1; }
 run() { python -m agents.run --agent llm --name "$key" --url "http://127.0.0.1:$port/v1" --extra "$extra" --workers 16 "$@"; }
 # A sample of 40 jobs must pass the check before the full set runs on the same server.
 run --limit 40 --days 1 --out results/rq4-smoke
