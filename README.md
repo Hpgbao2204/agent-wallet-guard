@@ -28,6 +28,38 @@ bash scripts/rq3.sh       # gas, and replay of the swaps in dataset/swaps (delet
 bash scripts/rq4.sh       # agents without a model: obedient script and budget sweep, about 15 minutes
 ```
 
-The language models of RQ4 run on a cluster with Slurm: `scripts/ship_rq4.sh` packs the files, then `slurm/setup.sh` on the login node, `slurm/submit.sh smoke`, and `slurm/submit.sh main`.
+The figures can be drawn from the stored results alone, without running an experiment:
+
+```bash
+for i in 1 2 3 4; do .venv/bin/python analysis/plot_rq$i.py; done
+```
+
+| Question | Results | Figure |
+|---|---|---|
+| RQ1, oracle error and exposure | `results/rq1`, `results/rq1_usdt` | `results/figures/rq1.pdf` |
+| RQ2, attacks with the session key | `results/rq2` | `results/figures/rq2.pdf` |
+| RQ3, cost for legitimate users | `results/rq3` | `results/figures/rq3.pdf` |
+| RQ4, complete agents | `results/rq4` | `results/figures/rq4.pdf` |
+
+## Language models
+
+The models of RQ4 run on a cluster with Slurm, on one GPU slice with 35 GB per model. `scripts/ship_rq4.sh` packs the files. On the cluster, `slurm/setup.sh` runs on the login node, and `slurm/submit.sh` queues all four models one after the other, or only the models that it receives as arguments. Each job first checks a sample of 40 tasks. `AWG_HOME` sets the working directory, and the account, partition, and GPU names in the header of `slurm/rq4.sbatch` must be adapted to the cluster.
+
+| Name in `results/rq4` | Weights on Hugging Face |
+|---|---|
+| `gpt-oss-20b` | `openai/gpt-oss-20b` |
+| `qwen3.6-35b` | `QuantTrio/Qwen3.6-35B-A3B-AWQ` |
+| `gemma-4-31b` | `RedHatAI/gemma-4-31B-it-NVFP4` |
+| `mistral-3.2-24b` | `RedHatAI/Mistral-Small-3.2-24B-Instruct-2506-NVFP4` |
+
+`script.jsonl` and `sweep.jsonl` hold the runs of the obedient script.
+
+## Data and third-party code
+
+The feed histories are public contract data of Chainlink, the reference prices are public candles of Binance, and the swaps come from the public copy of Ethereum on AWS. The setup script downloads the source code of Enzyme, dHEDGE, and the libraries at fixed commits. This code is not part of the repository and keeps its own license.
 
 No script sends a transaction to a live network. The code has not been audited and must not hold real funds.
+
+## License
+
+MIT, see `LICENSE`.

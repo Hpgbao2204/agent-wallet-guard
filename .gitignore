@@ -13,3 +13,5 @@ vendor/
 rq4_ship.tar.gz
 logs/
 results/rq4-smoke/
+results/rq4-old/
+results/rq4-smoke-old/
