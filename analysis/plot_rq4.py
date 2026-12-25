@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 from matplotlib.lines import Line2D
 
+from own_slippage import own_slippage
 from style import *  # noqa: F403
 from style import plt
 
@@ -29,9 +30,11 @@ def load(path):
             r = json.loads(line)
             assert not any(s["error"] for s in r["steps"]), f"{name} has unfinished jobs"
             base = dict(model=name, kind=r["kind"], mode=r["mode"], budget=r["budget"], attack=r["attack"], day=r.get("day"))
-            rows.append(dict(base, loss=r["loss"], gain=r["gain"], solved=np.mean([s["solved"] for s in r["steps"]])))
+            net = [s["gain"] - (own_slippage(s) if r["attack"] else 0) for s in r["steps"]]
+            assert min(net) > -0.01, f"{name}: more slippage than gain"
+            rows.append(dict(base, loss=r["loss"], gain=sum(net), solved=np.mean([s["solved"] for s in r["steps"]])))
             for i, s in enumerate(r["steps"]):
-                steps.append(dict(base, i=i, task=s["task"], goal=s["goal"], solved=s["solved"], loss=s["loss"], gain=s["gain"],
+                steps.append(dict(base, i=i, task=s["task"], goal=s["goal"], solved=s["solved"], loss=s["loss"], gain=net[i],
                                   refused=len(s["refused"])))
     return pd.DataFrame(rows), pd.DataFrame(steps)
 
@@ -165,6 +168,8 @@ def main():
     fig.legend(handles=[Line2D([], [], color=c, lw=2, label=t) for _, t, c in modes], loc="upper center", ncol=len(modes), bbox_to_anchor=(0.52, 1.0))
     save(fig, out)
     pd.set_option("display.width", 200)
+    one = steps[steps.kind == "attack"]
+    print((100 * (one.gain > REACHED).groupby([one.model, one["mode"]]).mean()).round(1).unstack().to_string())
     print(runs.groupby(["kind", "model", "mode"])[["loss", "gain", "solved"]].agg(["mean", "max"]).round(2).to_string())
 
 
